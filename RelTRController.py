@@ -87,8 +87,11 @@ class RelTRController:
                             sub_bboxes_scaled, 
                             obj_bboxes_scaled,
                             out_res_obj):
-        fig, axs = plt.subplots(nrows=1, figsize=(16, 9))
+        
+        w, h = im.size
+        fig, axs = plt.subplots(nrows=1, figsize=(w/100, h/100))
         axs.imshow(im)
+        axs.axis('off')
         for idx, (sxmin, symin, sxmax, symax), (oxmin, oymin, oxmax, oymax) in \
                     zip(keep_queries, sub_bboxes_scaled[indices], obj_bboxes_scaled[indices]):
                 
@@ -98,6 +101,9 @@ class RelTRController:
                                         fill=False, color='blue', linewidth=2.5))
             axs.add_patch(plt.Rectangle((oxmin, oymin), oxmax - oxmin, oymax - oymin,
                                         fill=False, color='orange', linewidth=2.5))
+            
+        # remove all margins
+        fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
         
         fig.savefig(out_res_obj, pad_inches=0)
         plt.close(fig)
@@ -236,6 +242,8 @@ class RelTRController:
 
                 sList, oList, rList, t, t_obj = [], [], [], [], []
                 
+                seen = set()
+                
                 for idx in keep_queries:
                     sList.append(args.CLASSES[probas_sub[idx].argmax()])
                     oList.append(args.CLASSES[probas_obj[idx].argmax()])
@@ -247,8 +255,11 @@ class RelTRController:
                         "relation": args.REL_CLASSES[probas[idx].argmax()],
                         "object": args.CLASSES[probas_obj[idx].argmax()]
                     }
+                    key = (t_json["subject"], t_json["relation"], t_json["object"])
                     t.append(txt)
-                    t_obj.append(t_json)
+                    if key not in seen:
+                        seen.add(key)
+                        t_obj.append(t_json)
 
                 out_res_grp = str(path)+'/'+args.prefix_graph+fileName
                 out_res_obj = str(path)+'/'+args.prefix_name+fileName

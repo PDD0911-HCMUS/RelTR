@@ -6,7 +6,7 @@ import math
 import torch
 from torch import nn
 
-from Controller.RelTRSGGController.util.misc import NestedTensor
+from Controller.RelTRController.util.misc import NestedTensor
 
 
 class PositionEmbeddingSine(nn.Module):
