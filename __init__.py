@@ -1,8 +1,23 @@
-from flask import Blueprint
-from .RelTRController import RelTRController
+from functools import lru_cache
 
-sgg_api = Blueprint('sgg', __name__)
-controller = RelTRController()
+from fastapi import APIRouter, File, UploadFile
 
-sgg_api.add_url_rule('/sgg-gen', view_func=controller.sgg_controller, methods=['POST'], strict_slashes=False)
-sgg_api.add_url_rule('/res-sgg/<filename>', view_func=controller.upload_image, methods=['GET'], strict_slashes=False)
+
+router = APIRouter(tags=["scene graph"])
+
+
+@lru_cache(maxsize=1)
+def get_controller():
+    from .RelTRController import RelTRController
+
+    return RelTRController()
+
+
+@router.post("/sgg-gen")
+def generate_scene_graph(file: UploadFile = File(...)):
+    return get_controller().sgg_controller(file)
+
+
+@router.get("/res-sgg/{filename}")
+def get_scene_graph_result(filename: str):
+    return get_controller().upload_image(filename)

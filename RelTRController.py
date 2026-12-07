@@ -8,9 +8,11 @@ from .models.reltr import RelTR
 import config as args
 from pathlib import Path
 import networkx as nx
-from flask import request, jsonify, send_from_directory
+from fastapi import HTTPException, UploadFile
+from fastapi.responses import FileResponse
 import os
 import platform
+import shutil
 import matplotlib
 if platform.system() == 'Darwin':
     matplotlib.use('Agg')
@@ -166,29 +168,17 @@ class RelTRController:
         plt.close(fig)
         return
     
-    def sgg_controller(self):
+    def sgg_controller(self, file: UploadFile):
         try:
-            if 'file' not in request.files:
-                return jsonify(
-                    Data = None,
-                    Status = False, 
-                    Msg = 'No file part in the request'
-                    )
+            fileName = Path(file.filename or "").name
+            if not fileName:
+                return {"Data": None, "Status": False, "Msg": "No selected file"}
 
-            file = request.files['file']
+            os.makedirs(self.dir_upload, exist_ok=True)
+            file_name = os.path.join(self.dir_upload, fileName)
+            with open(file_name, "wb") as buffer:
+                shutil.copyfileobj(file.file, buffer)
 
-            if file.filename == '':
-                return jsonify(
-                    Data = None,
-                    Status = False, 
-                    Msg = 'No selected file'
-                )
-            if file:
-                filepath = os.path.join(self.dir_upload, file.filename)
-                file.save(filepath)
-
-            fileName = file.filename
-            file_name = self.dir_upload + fileName
             path = Path(file_name.replace('.jpg', '').replace('.png', ''))
             if not path.exists():
                 path.mkdir(parents=True, exist_ok=True)
@@ -278,22 +268,23 @@ class RelTRController:
                 'tripletSet': t_obj 
             }
 
-            return jsonify(
-                Data = res,
-                Status = True, 
-                Msg = 'Scene Graph Generated Successfully'
-            )
+            return {
+                "Data": res,
+                "Status": True,
+                "Msg": "Scene Graph Generated Successfully",
+            }
         except Exception as e:
-            return jsonify(
-                Data = None,
-                Status = False, 
-                Msg = str(e)
-            )
+            return {"Data": None, "Status": False, "Msg": str(e)}
         
     def upload_image(self, filename):
-        if('object+' in filename):
-            return send_from_directory(self.dir_upload + filename.replace('.jpg', '').replace('object+', ''), filename)
-        if('graph+' in filename):
-            return send_from_directory(self.dir_upload + filename.replace('.jpg', '').replace('graph+', ''), filename)
-        if('triplet+' in filename):
-            return send_from_directory(self.dir_upload + filename.replace('.jpg', '').replace('triplet+', ''), filename)
+        safe_name = Path(filename).name
+        prefixes = (args.prefix_name, args.prefix_graph, args.prefix_triplet)
+        prefix = next((item for item in prefixes if safe_name.startswith(item)), None)
+        if prefix is None:
+            raise HTTPException(status_code=404, detail="Result image not found")
+
+        original_name = safe_name[len(prefix):]
+        result_path = Path(self.dir_upload) / Path(original_name).stem / safe_name
+        if not result_path.is_file():
+            raise HTTPException(status_code=404, detail="Result image not found")
+        return FileResponse(result_path)
